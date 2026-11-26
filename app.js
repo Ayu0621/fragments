@@ -904,7 +904,14 @@ function openDialog(mode, item = null) {
     if (!grid) return;
 
     const list = read();
-    const filtered = list.filter(x => activeTag === "all" || (x.tag || "").trim() === activeTag);
+    // Fragments are ordered by the user-editable publication date, newest first.
+    // createdAt is only a stable tie-breaker when two items share the same date.
+    const filtered = list
+      .filter(x => activeTag === "all" || (x.tag || "").trim() === activeTag)
+      .sort((a, b) => {
+        const dateOrder = String(b.date || "0000-00-00").localeCompare(String(a.date || "0000-00-00"));
+        return dateOrder || ((b.createdAt || 0) - (a.createdAt || 0));
+      });
 
     grid.innerHTML = "";
 
@@ -2534,11 +2541,13 @@ window.InboxPage = (() => {
     if (!value) return false;
 
     const list = read();
+    const now = Date.now();
     list.unshift({
       id: Store.uid(),
       text: value,
-      createdAt: Date.now(),
-      updatedAt: Date.now()
+      createdAt: now,
+      inboxAddedAt: now,
+      updatedAt: now
     });
     write(list);
     return true;
@@ -2582,6 +2591,7 @@ window.InboxPage = (() => {
         date,
         tag,
         createdAt: now,
+        inboxAddedAt: item.inboxAddedAt || item.createdAt || now,
         updatedAt: now
       });
       Store.set("site:fragments:v1", list);
@@ -2634,7 +2644,8 @@ window.InboxPage = (() => {
 
       const meta = document.createElement("div");
       meta.className = "inbox-card__meta";
-      meta.textContent = formatDateTime(item.createdAt);
+      const addedAt = item.inboxAddedAt || item.createdAt;
+      meta.textContent = `Added to Inbox · ${formatDateTime(addedAt)}`;
 
       const actions = document.createElement("div");
       actions.className = "inbox-card__actions";
